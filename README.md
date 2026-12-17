@@ -30,7 +30,7 @@ A Spotify-inspired music streaming application built using **React Native and Ex
 
 ## Download APK
 
-**[Download SpotifyClone APK](PASTE_YOUR_APK_LINK_HERE)**
+**[Download SpotifyClone APK](https://drive.google.com/file/d/1d8LxBpJDr5q-WH-b4zp0CUaAj3Oorkm0/view?usp=drivesdk)**
 
 Download and install the APK on your Android device to try the application.
 
