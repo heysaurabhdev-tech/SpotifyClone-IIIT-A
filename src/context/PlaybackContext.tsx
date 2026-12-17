@@ -14,6 +14,8 @@ import {
   setAudioModeAsync,
 } from 'expo-audio';
 
+import { Platform } from 'react-native';
+
 import { Song } from '../constants/music';
 import { getStreamUrl } from '../services/audius';
 import { useListeningHistory } from './ListeningHistoryContext';
@@ -46,7 +48,53 @@ const PlaybackContext = createContext<PlaybackContextType | undefined>(
   undefined
 );
 
+// Safe initial value for server rendering.
+const EMPTY_PLAYBACK_VALUE: PlaybackContextType = {
+  currentSong: null,
+  queue: [],
+  currentIndex: -1,
+  isPlaying: false,
+  currentTime: 0,
+  duration: 0,
+  loading: false,
+  error: '',
+  shuffleEnabled: false,
+  repeatMode: 'off',
+  playSong: async () => {},
+  playQueueSong: async () => {},
+  playNext: () => {},
+  playPrevious: () => {},
+  togglePlayback: () => {},
+  pausePlayback: () => {},
+  toggleShuffle: () => {},
+  cycleRepeatMode: () => {},
+  seekTo: () => {},
+};
+
 export function PlaybackProvider({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const [isMounted, setIsMounted] = useState(false);
+
+  // Do not initialize expo-audio during server rendering.
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  if (!isMounted) {
+    return (
+      <PlaybackContext.Provider value={EMPTY_PLAYBACK_VALUE}>
+        {children}
+      </PlaybackContext.Provider>
+    );
+  }
+
+  return <PlaybackEngine>{children}</PlaybackEngine>;
+}
+
+function PlaybackEngine({
   children,
 }: {
   children: React.ReactNode;
@@ -69,6 +117,9 @@ export function PlaybackProvider({
   const handledFinish = useRef(false);
 
   useEffect(() => {
+    // Native audio mode configuration.
+    if (Platform.OS === 'web') return;
+
     setAudioModeAsync({
       playsInSilentMode: true,
       interruptionMode: 'doNotMix',
