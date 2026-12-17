@@ -1,9 +1,11 @@
 
 import React, { useState } from 'react';
+
 import {
   View,
   Text,
   Image,
+  ImageBackground,
   TouchableOpacity,
   StyleSheet,
   Modal,
@@ -11,6 +13,7 @@ import {
   Pressable,
   StatusBar,
   ScrollView,
+  useWindowDimensions,
 } from 'react-native';
 
 import { Ionicons } from '@expo/vector-icons';
@@ -23,6 +26,7 @@ import { Song } from '../constants/music';
 
 export default function PlayerScreen() {
   const router = useRouter();
+  const { width, height } = useWindowDimensions();
 
   const {
     currentSong,
@@ -48,8 +52,16 @@ export default function PlayerScreen() {
   const [queueVisible, setQueueVisible] = useState(false);
   const [progressWidth, setProgressWidth] = useState(0);
 
+  const artworkSize = Math.min(
+    width - 40,
+    height * 0.43,
+    390
+  );
+
   const formatTime = (seconds: number) => {
-    if (!Number.isFinite(seconds)) return '0:00';
+    if (!Number.isFinite(seconds) || seconds < 0) {
+      return '0:00';
+    }
 
     const minutes = Math.floor(seconds / 60);
     const remaining = Math.floor(seconds % 60);
@@ -58,7 +70,9 @@ export default function PlayerScreen() {
   };
 
   const progress =
-    duration > 0 ? Math.min(currentTime / duration, 1) : 0;
+    duration > 0
+      ? Math.min(Math.max(currentTime / duration, 0), 1)
+      : 0;
 
   const handleSeek = (locationX: number) => {
     if (progressWidth <= 0 || duration <= 0) return;
@@ -82,31 +96,42 @@ export default function PlayerScreen() {
     return (
       <TouchableOpacity
         style={styles.queueItem}
+        activeOpacity={0.75}
         onPress={() => {
           playQueueSong(item);
           setQueueVisible(false);
         }}
       >
-        <Image source={{ uri: item.image }} style={styles.queueImage} />
+        <Image
+          source={{ uri: item.image }}
+          style={styles.queueImage}
+        />
 
         <View style={styles.queueDetails}>
           <Text
             numberOfLines={1}
             style={[
               styles.queueTitle,
-              isCurrent && { color: theme.green },
+              isCurrent && styles.currentQueueTitle,
             ]}
           >
             {item.title}
           </Text>
 
-          <Text numberOfLines={1} style={styles.queueArtist}>
+          <Text
+            numberOfLines={1}
+            style={styles.queueArtist}
+          >
             {item.artist}
           </Text>
         </View>
 
         {isCurrent && (
-          <Ionicons name="volume-high" size={20} color={theme.green} />
+          <Ionicons
+            name="volume-high"
+            size={21}
+            color={theme.green}
+          />
         )}
       </TouchableOpacity>
     );
@@ -117,9 +142,15 @@ export default function PlayerScreen() {
       <View style={styles.emptyContainer}>
         <StatusBar barStyle="light-content" />
 
-        <Ionicons name="musical-notes" size={65} color={theme.muted} />
+        <Ionicons
+          name="musical-notes"
+          size={65}
+          color={theme.muted}
+        />
 
-        <Text style={styles.emptyTitle}>Nothing playing</Text>
+        <Text style={styles.emptyTitle}>
+          Nothing playing
+        </Text>
 
         <Text style={styles.emptySubtitle}>
           Choose a song to start listening.
@@ -129,7 +160,9 @@ export default function PlayerScreen() {
           style={styles.backButton}
           onPress={() => router.back()}
         >
-          <Text style={styles.backButtonText}>Go Back</Text>
+          <Text style={styles.backButtonText}>
+            Go Back
+          </Text>
         </TouchableOpacity>
       </View>
     );
@@ -139,42 +172,108 @@ export default function PlayerScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar
+        barStyle="light-content"
+        backgroundColor="#06350F"
+      />
 
+      {/* Dynamic artwork background */}
+      <ImageBackground
+        key={currentSong.id}
+        source={{ uri: currentSong.image }}
+        resizeMode="cover"
+        blurRadius={85}
+        style={StyleSheet.absoluteFillObject}
+        imageStyle={styles.ambientImage}
+        pointerEvents="none"
+      >
+        <View style={styles.ambientOverlay} />
+        <View style={styles.greenOverlay} />
+      </ImageBackground>
+
+      {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Ionicons name="chevron-down" size={30} color="white" />
+        <TouchableOpacity
+          style={styles.headerButton}
+          onPress={() => router.back()}
+          hitSlop={10}
+        >
+          <Ionicons
+            name="chevron-down"
+            size={30}
+            color="white"
+          />
         </TouchableOpacity>
 
         <View style={styles.headerText}>
-          <Text style={styles.playingLabel}>NOW PLAYING</Text>
-          <Text style={styles.headerTitle}>INDIA SOUND SYSTEM</Text>
+          <Text style={styles.playingLabel}>
+            PLAYING FROM PLAYLIST
+          </Text>
+
+          <Text style={styles.headerTitle}>
+            INDIA SOUND SYSTEM
+          </Text>
         </View>
 
-        <TouchableOpacity onPress={() => setQueueVisible(true)}>
-          <Ionicons name="list" size={27} color="white" />
+        <TouchableOpacity
+          style={styles.headerButton}
+          onPress={() => setQueueVisible(true)}
+          hitSlop={10}
+        >
+          <Ionicons
+            name="list"
+            size={28}
+            color="white"
+          />
         </TouchableOpacity>
       </View>
 
+      {/* Main player content */}
       <ScrollView
+        style={styles.mainScroll}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        bounces={false}
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            minHeight: Math.max(height - 180, 0),
+          },
+        ]}
       >
-        <View style={styles.artworkContainer}>
-          <Image
-            source={{ uri: currentSong.image }}
-            style={styles.artwork}
-            resizeMode="cover"
-          />
+        {/* Album artwork */}
+        <View style={styles.artworkSection}>
+          <View
+            style={[
+              styles.artworkShadow,
+              {
+                width: artworkSize,
+                height: artworkSize,
+              },
+            ]}
+          >
+            <Image
+              key={currentSong.id}
+              source={{ uri: currentSong.image }}
+              style={styles.artwork}
+              resizeMode="cover"
+            />
+          </View>
         </View>
 
+        {/* Song details */}
         <View style={styles.songDetails}>
           <View style={styles.songText}>
-            <Text numberOfLines={2} style={styles.songTitle}>
+            <Text
+              numberOfLines={2}
+              style={styles.songTitle}
+            >
               {currentSong.title}
             </Text>
 
-            <Text numberOfLines={1} style={styles.artist}>
+            <Text
+              numberOfLines={1}
+              style={styles.artist}
+            >
               {currentSong.artist}
             </Text>
           </View>
@@ -182,6 +281,7 @@ export default function PlayerScreen() {
           <TouchableOpacity
             style={styles.likeButton}
             onPress={() => toggleLike(currentSong)}
+            activeOpacity={0.7}
           >
             <Ionicons
               name={liked ? 'heart' : 'heart-outline'}
@@ -191,27 +291,29 @@ export default function PlayerScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Simple original-style progress bar */}
+        {/* Progress bar */}
         <View style={styles.progressSection}>
           <View
             style={styles.progressTouchArea}
-            onLayout={(event) =>
-              setProgressWidth(event.nativeEvent.layout.width)
-            }
+            onLayout={(event) => {
+              setProgressWidth(event.nativeEvent.layout.width);
+            }}
             onStartShouldSetResponder={() => true}
             onMoveShouldSetResponder={() => true}
-            onResponderGrant={(event) =>
-              handleSeek(event.nativeEvent.locationX)
-            }
-            onResponderMove={(event) =>
-              handleSeek(event.nativeEvent.locationX)
-            }
+            onResponderGrant={(event) => {
+              handleSeek(event.nativeEvent.locationX);
+            }}
+            onResponderMove={(event) => {
+              handleSeek(event.nativeEvent.locationX);
+            }}
           >
             <View style={styles.progressBackground}>
               <View
                 style={[
                   styles.progressFill,
-                  { width: `${progress * 100}%` },
+                  {
+                    width: `${progress * 100}%`,
+                  },
                 ]}
               />
             </View>
@@ -219,7 +321,9 @@ export default function PlayerScreen() {
             <View
               style={[
                 styles.progressThumb,
-                { left: `${progress * 100}%` },
+                {
+                  left: `${progress * 100}%`,
+                },
               ]}
             />
           </View>
@@ -236,26 +340,46 @@ export default function PlayerScreen() {
         </View>
 
         {error !== '' && (
-          <Text style={styles.errorText}>{error}</Text>
+          <Text style={styles.errorText}>
+            {error}
+          </Text>
         )}
 
+        {/* Playback controls */}
         <View style={styles.controls}>
-          <TouchableOpacity onPress={toggleShuffle}>
+          <TouchableOpacity
+            style={styles.sideControl}
+            onPress={toggleShuffle}
+            activeOpacity={0.7}
+          >
             <Ionicons
               name="shuffle"
-              size={25}
-              color={shuffleEnabled ? theme.green : theme.muted}
+              size={27}
+              color={
+                shuffleEnabled
+                  ? theme.green
+                  : '#FFFFFFB0'
+              }
             />
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={playPrevious}>
-            <Ionicons name="play-skip-back" size={34} color="white" />
+          <TouchableOpacity
+            style={styles.skipButton}
+            onPress={playPrevious}
+            activeOpacity={0.7}
+          >
+            <Ionicons
+              name="play-skip-back"
+              size={34}
+              color="white"
+            />
           </TouchableOpacity>
 
           <TouchableOpacity
             style={styles.playButton}
             onPress={togglePlayback}
             disabled={loading}
+            activeOpacity={0.8}
           >
             <Ionicons
               name={
@@ -265,47 +389,80 @@ export default function PlayerScreen() {
                     ? 'pause'
                     : 'play'
               }
-              size={34}
-              color="#000000"
+              size={38}
+              color="black"
+              style={
+                isPlaying || loading
+                  ? undefined
+                  : { marginLeft: 4 }
+              }
             />
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={playNext}>
-            <Ionicons name="play-skip-forward" size={34} color="white" />
+          <TouchableOpacity
+            style={styles.skipButton}
+            onPress={playNext}
+            activeOpacity={0.7}
+          >
+            <Ionicons
+              name="play-skip-forward"
+              size={34}
+              color="white"
+            />
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={cycleRepeatMode}>
+          <TouchableOpacity
+            style={styles.sideControl}
+            onPress={cycleRepeatMode}
+            activeOpacity={0.7}
+          >
             <View>
               <Ionicons
                 name="repeat"
-                size={25}
-                color={repeatMode !== 'off' ? theme.green : theme.muted}
+                size={27}
+                color={
+                  repeatMode !== 'off'
+                    ? theme.green
+                    : '#FFFFFFB0'
+                }
               />
 
               {repeatMode === 'one' && (
                 <View style={styles.repeatOne}>
-                  <Text style={styles.repeatOneText}>1</Text>
+                  <Text style={styles.repeatOneText}>
+                    1
+                  </Text>
                 </View>
               )}
             </View>
           </TouchableOpacity>
         </View>
-
-        <View style={styles.bottomActions}>
-          <TouchableOpacity
-            style={styles.queueButton}
-            onPress={() => setQueueVisible(true)}
-          >
-            <Ionicons name="list-outline" size={22} color={theme.muted} />
-            <Text style={styles.queueButtonText}>Play queue</Text>
-          </TouchableOpacity>
-
-          <Text style={styles.queueCount}>
-            {queue.length} songs
-          </Text>
-        </View>
       </ScrollView>
 
+      {/* Fixed bottom queue section */}
+      <View style={styles.bottomActions}>
+        <TouchableOpacity
+          style={styles.queueButton}
+          onPress={() => setQueueVisible(true)}
+          activeOpacity={0.7}
+        >
+          <Ionicons
+            name="list-outline"
+            size={23}
+            color="#FFFFFFC0"
+          />
+
+          <Text style={styles.queueButtonText}>
+            Play queue
+          </Text>
+        </TouchableOpacity>
+
+        <Text style={styles.queueCount}>
+          {queue.length} songs
+        </Text>
+      </View>
+
+      {/* Queue modal */}
       <Modal
         visible={queueVisible}
         animationType="slide"
@@ -316,24 +473,40 @@ export default function PlayerScreen() {
           style={styles.modalBackground}
           onPress={() => setQueueVisible(false)}
         >
-          <Pressable style={styles.modalContent} onPress={() => {}}>
+          <Pressable
+            style={styles.modalContent}
+            onPress={() => {}}
+          >
             <View style={styles.modalHeader}>
               <View>
-                <Text style={styles.modalTitle}>Play Queue</Text>
+                <Text style={styles.modalTitle}>
+                  Play Queue
+                </Text>
+
                 <Text style={styles.modalSubtitle}>
                   {queue.length} songs in queue
                 </Text>
               </View>
 
-              <TouchableOpacity onPress={() => setQueueVisible(false)}>
-                <Ionicons name="close" size={28} color="white" />
+              <TouchableOpacity
+                onPress={() => setQueueVisible(false)}
+                hitSlop={10}
+              >
+                <Ionicons
+                  name="close"
+                  size={28}
+                  color="white"
+                />
               </TouchableOpacity>
             </View>
 
             <FlatList
               data={queue}
-              keyExtractor={(item, index) => `${item.id}-${index}`}
+              keyExtractor={(item, index) =>
+                `${item.id}-${index}`
+              }
               renderItem={renderQueueItem}
+              showsVerticalScrollIndicator={false}
               ListEmptyComponent={
                 <Text style={styles.emptyQueue}>
                   Your queue is empty.
@@ -350,127 +523,219 @@ export default function PlayerScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: theme.background,
+    backgroundColor: '#09220F',
     paddingHorizontal: 24,
-    paddingTop: 18,
+    paddingTop: 20,
+    paddingBottom: 12,
   },
+
+  ambientImage: {
+    opacity: 0.9,
+  },
+
+  ambientOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0, 25, 8, 0.48)',
+  },
+
+  greenOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0, 90, 20, 0.20)',
+  },
+
   header: {
+    height: 60,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 12,
+    zIndex: 2,
   },
+
+  headerButton: {
+    width: 40,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
   headerText: {
+    flex: 1,
     alignItems: 'center',
   },
+
   playingLabel: {
-    color: theme.muted,
+    color: '#FFFFFFB0',
     fontSize: 10,
-    letterSpacing: 2,
+    letterSpacing: 1.5,
     fontWeight: '700',
   },
+
   headerTitle: {
     color: 'white',
     fontSize: 13,
     fontWeight: '800',
-    marginTop: 4,
-    letterSpacing: 1,
+    marginTop: 5,
+    letterSpacing: 1.3,
   },
+
+  mainScroll: {
+    flex: 1,
+  },
+
   scrollContent: {
+    flexGrow: 1,
+    justifyContent: 'space-between',
+    paddingTop: 28,
     paddingBottom: 20,
   },
-  artworkContainer: {
+
+  artworkSection: {
     alignItems: 'center',
-    marginTop: 10,
+    justifyContent: 'center',
   },
+
+  artworkShadow: {
+    borderRadius: 13,
+    backgroundColor: '#242424',
+    overflow: 'hidden',
+    elevation: 16,
+    shadowColor: '#000000',
+    shadowOffset: {
+      width: 0,
+      height: 12,
+    },
+    shadowOpacity: 0.45,
+    shadowRadius: 18,
+  },
+
   artwork: {
     width: '100%',
-    aspectRatio: 1,
-    maxHeight: 340,
-    borderRadius: 14,
-    backgroundColor: '#282828',
+    height: '100%',
+    backgroundColor: '#242424',
   },
+
   songDetails: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 25,
+    marginTop: 22,
+    minHeight: 62,
   },
+
   songText: {
     flex: 1,
     marginRight: 15,
   },
+
   songTitle: {
     color: 'white',
     fontSize: 23,
-    fontWeight: '800',
+    fontWeight: '900',
+    letterSpacing: -0.5,
   },
+
   artist: {
-    color: theme.muted,
+    color: '#FFFFFFB5',
     fontSize: 15,
-    marginTop: 7,
+    fontWeight: '500',
+    marginTop: 6,
   },
+
   likeButton: {
-    padding: 5,
-  },
-  progressSection: {
-    marginTop: 29,
-  },
-  progressTouchArea: {
-    height: 24,
+    width: 46,
+    height: 46,
+    alignItems: 'center',
     justifyContent: 'center',
   },
+
+  progressSection: {
+    marginTop: 18,
+  },
+
+  progressTouchArea: {
+    height: 25,
+    justifyContent: 'center',
+  },
+
   progressBackground: {
     height: 4,
     width: '100%',
-    backgroundColor: '#555555',
+    backgroundColor: '#FFFFFF50',
     borderRadius: 5,
     overflow: 'hidden',
   },
+
   progressFill: {
     height: 4,
-    backgroundColor: 'white',
+    backgroundColor: theme.green,
     borderRadius: 5,
   },
+
   progressThumb: {
     position: 'absolute',
     width: 12,
     height: 12,
-    borderRadius: 6,
+    borderRadius: 7,
     backgroundColor: 'white',
     marginLeft: -6,
+    elevation: 3,
   },
+
   timeContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     marginTop: 3,
   },
+
   timeText: {
-    color: theme.muted,
+    color: '#FFFFFFB0',
     fontSize: 12,
+    fontWeight: '500',
+    fontVariant: ['tabular-nums'],
   },
+
   errorText: {
     color: '#FF7777',
     textAlign: 'center',
-    marginTop: 12,
+    fontSize: 12,
+    marginTop: 8,
   },
+
   controls: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 28,
+    marginTop: 18,
+    paddingHorizontal: 1,
   },
+
+  sideControl: {
+    width: 34,
+    height: 55,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  skipButton: {
+    width: 42,
+    height: 55,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
   playButton: {
-    width: 65,
-    height: 65,
+    width: 76,
+    height: 76,
     borderRadius: 40,
     backgroundColor: 'white',
     alignItems: 'center',
     justifyContent: 'center',
+    elevation: 7,
   },
+
   repeatOne: {
     position: 'absolute',
-    backgroundColor: theme.background,
+    backgroundColor: '#101010',
     width: 12,
     height: 12,
     borderRadius: 6,
@@ -479,47 +744,61 @@ const styles = StyleSheet.create({
     right: -4,
     bottom: -3,
   },
+
   repeatOneText: {
     color: theme.green,
     fontSize: 9,
     fontWeight: 'bold',
   },
+
   bottomActions: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 28,
-    marginBottom: 15,
+    minHeight: 48,
+    borderTopWidth: 1,
+    borderTopColor: '#FFFFFF20',
+    paddingTop: 10,
   },
+
   queueButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
+    paddingVertical: 6,
   },
+
   queueButtonText: {
-    color: theme.muted,
+    color: '#FFFFFFD0',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+
+  queueCount: {
+    color: '#FFFFFF90',
     fontSize: 13,
   },
-  queueCount: {
-    color: theme.muted,
-    fontSize: 12,
-  },
+
   emptyContainer: {
     flex: 1,
     backgroundColor: theme.background,
     justifyContent: 'center',
     alignItems: 'center',
+    padding: 25,
   },
+
   emptyTitle: {
     color: 'white',
     fontSize: 23,
     fontWeight: 'bold',
     marginTop: 20,
   },
+
   emptySubtitle: {
     color: theme.muted,
     marginTop: 8,
   },
+
   backButton: {
     backgroundColor: theme.green,
     paddingHorizontal: 25,
@@ -527,63 +806,79 @@ const styles = StyleSheet.create({
     borderRadius: 30,
     marginTop: 25,
   },
+
   backButtonText: {
     color: 'black',
     fontWeight: 'bold',
   },
+
   modalBackground: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.7)',
+    backgroundColor: 'rgba(0,0,0,0.75)',
     justifyContent: 'flex-end',
   },
+
   modalContent: {
     backgroundColor: '#181818',
     height: '75%',
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     padding: 20,
   },
+
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 20,
   },
+
   modalTitle: {
     color: 'white',
     fontSize: 22,
     fontWeight: 'bold',
   },
+
   modalSubtitle: {
     color: theme.muted,
     marginTop: 5,
     fontSize: 12,
   },
+
   queueItem: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 10,
   },
+
   queueImage: {
     width: 48,
     height: 48,
-    borderRadius: 5,
+    borderRadius: 6,
     backgroundColor: '#333',
   },
+
   queueDetails: {
     flex: 1,
     marginLeft: 12,
   },
+
   queueTitle: {
     color: 'white',
     fontSize: 14,
     fontWeight: '600',
   },
+
+  currentQueueTitle: {
+    color: theme.green,
+  },
+
   queueArtist: {
     color: theme.muted,
     fontSize: 12,
     marginTop: 4,
   },
+
   emptyQueue: {
     color: theme.muted,
     textAlign: 'center',
