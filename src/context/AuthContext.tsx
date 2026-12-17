@@ -9,7 +9,8 @@ import React, {
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as WebBrowser from 'expo-web-browser';
-import * as AuthSession from 'expo-auth-session';
+import * as Linking from 'expo-linking';
+import { Platform } from 'react-native';
 
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
@@ -17,6 +18,8 @@ import { supabase } from '../lib/supabase';
 WebBrowser.maybeCompleteAuthSession();
 
 const GUEST_KEY = 'spotifyclone_guest_mode';
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 type AuthContextType = {
   session: Session | null;
@@ -29,8 +32,6 @@ type AuthContextType = {
   signOut: () => Promise<void>;
 };
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
-
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [isGuest, setIsGuest] = useState(false);
@@ -41,10 +42,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     async function loadAuth() {
       try {
-        const [{ data }, guestValue] = await Promise.all([
+        const [{ data, error }, guestValue] = await Promise.all([
           supabase.auth.getSession(),
           AsyncStorage.getItem(GUEST_KEY),
         ]);
+
+        if (error) throw error;
 
         if (mounted) {
           setSession(data.session);
@@ -64,6 +67,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, newSession) => {
+      if (!mounted) return;
+
       setSession(newSession);
 
       if (newSession) {
@@ -79,18 +84,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signInWithGoogle = async () => {
-    const redirectTo = AuthSession.makeRedirectUri({
-      scheme: 'spotifyclone',
-      path: 'auth/callback',
-    });
+    // Web uses its own browser URL.
+    // Native uses the app's deep-link callback.
+    const redirectTo =
+      Platform.OS === 'web'
+        ? `${window.location.origin}/auth/callback`
+        : Linking.createURL('auth/callback');
 
-    console.log('OAuth redirect:', redirectTo);
+    console.log('Google OAuth redirect:', redirectTo);
 
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
         redirectTo,
-        skipBrowserRedirect: true,
+        skipBrowserRedirect: Platform.OS !== 'web',
         queryParams: {
           prompt: 'select_account',
         },
@@ -103,32 +110,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error('Could not create Google sign-in URL.');
     }
 
+    // On web, Supabase redirects the browser automatically.
+    if (Platform.OS === 'web') {
+      return;
+    }
+
+    // On Android/iOS, open Google's authentication page.
     const result = await WebBrowser.openAuthSessionAsync(
       data.url,
       redirectTo
     );
 
     if (result.type !== 'success' || !result.url) {
-      return;
+      if (result.type === 'cancel' || result.type === 'dismiss') {
+        return;
+      }
+
+      throw new Error('Google sign-in was not completed.');
     }
 
-    const callbackUrl = new URL(result.url);
+    const callbackUrl = Linking.parse(result.url);
 
     const errorDescription =
-      callbackUrl.searchParams.get('error_description');
+      callbackUrl.queryParams?.error_description;
 
     if (errorDescription) {
-      throw new Error(errorDescription);
+      throw new Error(String(errorDescription));
     }
 
-    const code = callbackUrl.searchParams.get('code');
+    const code = callbackUrl.queryParams?.code;
 
     if (!code) {
-      throw new Error('Authentication code was not received.');
+      throw new Error(
+        'Authentication code was not received. Please try again.'
+      );
     }
 
     const { error: exchangeError } =
-      await supabase.auth.exchangeCodeForSession(code);
+      await supabase.auth.exchangeCodeForSession(String(code));
 
     if (exchangeError) throw exchangeError;
   };
