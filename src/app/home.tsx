@@ -780,7 +780,7 @@ export default function HomeScreen() {
 
                 <View style={styles.collectionArrow}>
                   <Ionicons
-                    name="arrow-up-right"
+                    name="open-outline"
                     size={17}
                     color="white"
                   />
