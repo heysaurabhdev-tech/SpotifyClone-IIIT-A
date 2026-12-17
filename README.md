@@ -1,4 +1,3 @@
-
 # SpotifyClone-IIIT-A
 
 A Spotify-inspired music streaming application built using React Native and Expo.
@@ -7,6 +6,7 @@ A Spotify-inspired music streaming application built using React Native and Expo
 
 - User authentication with Supabase
 - Google sign-in and guest access
+- Email and password login and signup
 - Music discovery and search
 - Trending music powered by Audius
 - YouTube music video integration
@@ -14,6 +14,7 @@ A Spotify-inspired music streaming application built using React Native and Expo
 - Liked songs and playlists
 - Listening history
 - Music DNA dashboard
+- Mini player for easy playback access
 
 ## Tech Stack
 
@@ -23,7 +24,15 @@ A Spotify-inspired music streaming application built using React Native and Expo
 - Expo Router
 - Supabase
 - Audius API
-- YouTube Data API
+- YouTube Data API v3
+- AsyncStorage
+- EAS Build
+
+## Download APK
+
+Download the Android application and try it on your device:
+
+**[Download SpotifyClone APK](PASTE_YOUR_GOOGLE_DRIVE_LINK_HERE)**
 
 ## Getting Started
 
@@ -47,7 +56,13 @@ npm install
 
 ### 4. Configure environment variables
 
-Create a `.env` file in the project root and configure the environment variables required by the Supabase and YouTube services.
+Create a `.env` file in the project root and configure the following variables:
+
+```env
+EXPO_PUBLIC_SUPABASE_URL=your_supabase_url
+EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your_supabase_publishable_key
+EXPO_PUBLIC_YOUTUBE_API_KEY=your_youtube_api_key
+```
 
 Never upload your `.env` file or private API secrets to GitHub.
 
@@ -73,6 +88,8 @@ src/
 ```
 
 ## Author
+
+**Saurabh Kumar**
 
 GitHub: https://github.com/heysaurabhdev-tech
 
